@@ -9,21 +9,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#06090c">
 <meta name="apple-mobile-web-app-title" content="Plannotes">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="b.css">
 </head>
 <body>
 <header class="bar">
   <div class="bar-in">
-    <span class="tail"></span>
-    <span class="daytxt"></span>
-    <button class="now savecopy" id="savecopy" type="button">Save offline copy</button>
-    <button type="button" class="now offbtn" data-x="open" aria-label="Offline copy, transfer file and build number">⇅ Offline</button>
+    <div class="hd-id"><b id="hd-leg">Flight Plannotes</b><small><span class="tail"></span> · <span class="daytxt"></span></small></div>
+    <nav class="tabs" id="tabs" aria-label="Legs and day views"></nav>
+    <span class="clock" id="clock" aria-label="UTC time"></span>
     <span class="save" id="save" role="status"><span class="dot"></span><span id="savetxt">Opening…</span></span>
+    <button type="button" class="now offbtn" data-x="open" aria-label="Offline copy, transfer file and build number">⇅</button>
   </div>
-  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <div class="prog" id="prog" aria-label="Flight progress" hidden></div>
   <div class="keybar" id="keybar" aria-label="Key flight info"></div>
 </header>
 <main id="main"></main>

@@ -1,5 +1,5 @@
 /* ---------- boot: load the day file, then start the app ---------- */
-var PN_PACK="fn_daypack", PN_BUILD=45;
+var PN_PACK="fn_daypack", PN_BUILD=46;
 var PN_OFFLINE=location.hostname.endsWith(".github.io")||location.hostname==="localhost"||location.hostname==="127.0.0.1";
 (function(){
   function lsj(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}

@@ -1,0 +1,128 @@
+/* ===== build 46: "Night cockpit" (direction B). Dark only. Loaded after app.css and overrides it. =====
+   Colour meaning: green = what you entered or what happened, cyan = what to do next / selected,
+   amber = check this, red = stop, grey = reference. Orange and teal still mark departure and arrival. */
+:root:not(#_){
+  color-scheme:dark;
+  --bg:#06090c; --panel:#0d1419; --panel2:#141c23; --line:#222c36;
+  --tx:#e6edf3; --mu:#8794a3; --cy:#3fd0ff; --gd:#ffb020; --or:#ff9f43;
+  --te:#2ec4b6; --gr:#33d17a; --rd:#ff5a52; --am:#ffb020; --gy:#4a5562;
+  --field:#06090c; --ink:#e6edf3; --sel:#0e2a33;
+  --chip-ok:rgba(51,209,122,.16); --chip-warn:rgba(255,176,32,.16); --chip-bad:rgba(255,90,82,.18);
+}
+body{background:var(--bg)}
+body::before{background:var(--bg)}
+.mono,input.t,input.f{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.now{background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;font:700 14px Barlow,sans-serif;color:var(--tx)}
+.now.go{background:var(--cy);border-color:var(--cy);color:#06090c}
+input.s,textarea,select{background:var(--field);border-color:var(--line);color:var(--tx)}
+::placeholder{color:var(--gy);opacity:1}
+
+/* ---------- header: title, legs, clock, sync ---------- */
+.bar{background:var(--bg);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1100px;padding:12px 18px 8px;gap:12px;flex-wrap:wrap}
+.hd-id{flex:1 1 200px;min-width:0}
+#hd-leg{display:block;font:700 30px/1.05 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-id small{display:block;margin-top:3px;font:600 12px Barlow,sans-serif;letter-spacing:.06em;color:var(--mu);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-id .tail{font:inherit;color:var(--cy);letter-spacing:inherit}
+.hd-id .daytxt{font:inherit;color:inherit;flex:none}
+.bar .tabs{margin:0;padding:0;max-width:none;flex:none;overflow:visible;display:block}
+.legnav{display:flex;gap:6px;flex-wrap:nowrap;width:auto;align-items:center}
+.lc{width:44px;height:44px;flex:none;border-radius:22px;border:1.5px solid var(--line);background:transparent;color:var(--mu);font:700 18px "Barlow Condensed",sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation}
+.lc.ic{border-radius:12px;font:700 15px Barlow,sans-serif}
+.lc svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lc.done{border-color:var(--gr);color:var(--gr)}
+.lc.on{border:2px solid var(--cy);background:var(--sel);color:var(--cy)}
+.dimbtn{margin-left:0}
+.lc.dimbtn[aria-pressed="true"],.lc.bigbtn[aria-pressed="true"]{border-color:var(--am);color:var(--am);background:var(--chip-warn)}
+.clock{font:700 20px "JetBrains Mono",monospace;color:var(--gr);flex:none}
+.save{margin-left:0;flex:none}
+.offbtn{width:44px;min-height:44px;height:44px;padding:0;border-radius:12px;font-size:19px}
+.prog{max-width:1100px;margin:0 auto;padding:0 18px 8px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.prog[hidden]{display:none}
+.pg i{display:block;height:5px;border-radius:3px;background:var(--line)}
+.pg span{display:block;margin-top:4px;font:600 11px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.pg.done i{background:var(--gr)} .pg.done span{color:var(--gr)}
+.pg.on i{background:var(--cy)} .pg.on span{color:var(--cy)}
+.keybar{padding:0 18px 10px;gap:6px}
+.keybar .kb{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 9px 5px}
+.keybar .kb b{font-family:"JetBrains Mono",monospace;font-size:15px}
+
+/* ---------- surfaces ---------- */
+main{padding:14px 18px 120px}
+.grid{gap:14px}
+.panel{background:var(--panel);border:0;border-radius:16px;padding:14px 16px}
+.panel h2{font:600 12.5px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:0 0 10px}
+.panel h2 .r{text-transform:none;letter-spacing:0;font-size:12.5px}
+.mhd .mh{background:#0b1a12;color:var(--gr);border-radius:6px;font:700 13px "JetBrains Mono",monospace;letter-spacing:.04em}
+.mhd .mt{color:var(--tx);text-transform:none;letter-spacing:0;font-size:15px}
+.lsk{background:var(--panel2);border-radius:10px}
+.tbox{background:var(--panel);border-color:var(--line);border-radius:12px}
+.astrip{border-radius:14px;background:var(--chip-warn);border-color:var(--am)}
+.chip{border-radius:8px}
+
+/* ---------- Fly: next card, then times | fuel, load | clearance ---------- */
+.nextwrap{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+.nextcard{flex:1 1 100%;display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:16px;background:var(--panel);border:1.5px solid var(--cy)}
+.nx-t{flex:1;min-width:0}
+.nx-t small{display:block;font:600 12px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--cy)}
+.nx-t b{display:block;font:700 34px/1.1 "Barlow Condensed",sans-serif}
+.nx-t span{display:block;font:600 14px Barlow,sans-serif;color:var(--mu)}
+#nx-in{width:150px;height:64px;font:700 34px "JetBrains Mono",monospace;text-align:center;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--cy);padding:0}
+#nx-in:focus{border-color:var(--cy);outline:0}
+.nx-go{height:64px;padding:0 22px;border-radius:12px;border:0;background:var(--cy);color:#06090c;font:700 20px Barlow,sans-serif;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.nextcard.done{border-color:var(--gr)} .nextcard.done small{color:var(--gr)}
+.nx-undo{margin-left:auto}
+.card .trow{grid-template-columns:72px minmax(0,1fr) 84px;min-height:62px;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.card .trow:first-of-type{border-top:0}
+.card .trow label{font:600 12.5px Barlow,sans-serif;letter-spacing:.08em}
+.card .tin{gap:8px;flex-wrap:wrap}
+.card input.t,.card input.f{height:48px;font-size:24px;font-weight:700;background:var(--field);border:1.5px solid var(--line);border-radius:10px;color:var(--gr);padding:0 10px}
+.card input.t{width:112px}
+.card input.f{width:132px;min-width:0}
+.card input:focus{border-color:var(--cy);outline:0}
+.card .hint{font:600 12.5px/1.3 Barlow,sans-serif;color:var(--mu);text-align:right}
+.card .delta{font:700 13px Barlow,sans-serif}
+.calc div{background:var(--panel2);border-radius:10px}
+.calc .v{font-family:"JetBrains Mono",monospace;font-size:18px}
+.flysent{font:700 17px/1.5 "JetBrains Mono",monospace}
+.prevleg .tbox .v{font-family:"JetBrains Mono",monospace;font-size:20px}
+
+/* ---------- Setup: MCDU page rail, one page at a time ---------- */
+.setup{display:grid;grid-template-columns:148px minmax(0,1fr);gap:14px;align-items:start}
+.mrail{position:sticky;top:calc(var(--hdr,0px) + 8px);display:flex;flex-direction:column;gap:4px;background:var(--panel);border-radius:16px;padding:8px}
+.mrail button{height:46px;border:0;border-radius:10px;background:transparent;color:var(--gr);font:700 14px "JetBrains Mono",monospace;letter-spacing:.03em;text-align:left;padding:0 12px;cursor:pointer;white-space:nowrap}
+.mrail button[aria-current="true"]{background:var(--sel);color:var(--cy)}
+.mpages{min-width:0}
+.mpages>.mcdu{display:none;margin:0}
+.mpages>.mcdu.on{display:block}
+.mpnav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+
+/* ---------- Brief: summary, then threats | plan ---------- */
+.bcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;margin-top:14px}
+.bcol{display:flex;flex-direction:column;gap:14px;min-width:0}
+.bcol>*{margin:0!important}
+
+/* ---------- bottom phase bar, ink tools, sheets ---------- */
+.phasebar{background:var(--bg);border-top:1px solid var(--line);padding:6px max(18px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px));gap:6px}
+.phasebar button{border-radius:12px;color:var(--mu);font:700 14px Barlow,sans-serif;min-height:52px}
+.phasebar button[aria-selected="true"]{background:var(--sel);color:var(--cy);box-shadow:none}
+.tools{background:var(--panel2);border:1px solid var(--line);border-radius:16px}
+.psh{background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.toast,.nudge{background:var(--panel2)}
+
+@media (max-width:760px){
+  .bcols{grid-template-columns:1fr}
+  .setup{grid-template-columns:1fr}
+  .mrail{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none}
+  .mrail button{flex:none}
+  .nextcard{flex-wrap:wrap}
+  .nx-t{flex:1 1 100%}
+  #nx-in{flex:1 1 120px}
+}
+@media (max-width:480px){
+  .legnav{flex-wrap:wrap}
+  .lc{width:40px;height:40px}
+  .card .trow{grid-template-columns:60px minmax(0,1fr)}
+  .card .hint{display:none}
+}

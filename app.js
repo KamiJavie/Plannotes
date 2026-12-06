@@ -299,7 +299,12 @@ function isNight(icao,hhmmZ){const a=APT[icao];if(!a)return false;const c=sunTim
   const t=((+hhmmZ.slice(0,2))*60+(+hhmmZ.slice(2)))%1440,dusk=((Math.round(c.set)%1440)+1440)%1440,dawn=((Math.round(c.rise)%1440)+1440)%1440;
   return dusk<dawn?(t>=dusk&&t<dawn):(t>=dusk||t<dawn)}
 /* ---------- always-visible key info under the tabs ---------- */
-function paintKey(){const k=$("#keybar");
+function paintProg(){const p=$("#prog");if(!p)return;
+  if(CLOSED||current>=LEGS.length){p.hidden=true;return}
+  const t=state[LEGS[current].id].t,st=!t.out?0:!t.off?1:!t.on?2:!t.in?3:4;
+  const L=["Preflight","Taxi","Cruise","Arrival","Parked"];
+  p.hidden=false;p.innerHTML=L.map((x,i)=>`<div class="pg ${i<st?"done":i===st?"on":""}"><i></i><span>${x}</span></div>`).join("")}
+function paintKey(){const k=$("#keybar");paintProg();
   if(CLOSED||current>=LEGS.length){k.innerHTML="";k.hidden=true;return}
   const l=LEGS[current],A=state[l.id].atc,C=cur(l),crz=A.crz,W=state[l.id].w||{},F=state[l.id].f||{};
   const fl=crz!=null?(crz<=11000?crz+" ft":"FL"+String(crz/100).padStart(3,"0")):l.fl, flc=crz!=null&&("FL"+String(crz/100).padStart(3,"0"))!==l.fl?"am":"";
@@ -323,17 +328,14 @@ function tabs(){
   const opts=LEGS.map((x,i)=>`<option value="${i}"${i===current?" selected":""}>${x.id.slice(3)} ${x.depi}–${x.arri} · ${x.std}Z${state[x.id].t.in?" ✓":""}</option>`).join("")
     +`<option value="${n}"${current===n?" selected":""}>Day totals</option><option value="${n+1}"${current===n+1?" selected":""}>Month logbook</option>`;
   const dim=document.documentElement.classList.contains("dim");
+  $("#hd-leg").innerHTML=isLeg?`${esc(l.id.slice(3))} <span class="c-mu">${esc(l.depi)}</span> <span class="c-cy">→</span> <span class="c-mu">${esc(l.arri)}</span>`:esc(lab);
+  $("#hd-leg").title=sub;
   t.innerHTML=`<div class="legnav">
-    <button class="lnav" id="lprev" aria-label="Previous"${current<=0?" disabled":""}>‹</button>
-    <label class="lsel"><span><b>${lab}</b><small>${sub}</small></span><span class="car">▾</span><select id="legsel" aria-label="Choose leg, day totals or month">${opts}</select></label>
-    <button class="lnav" id="lnext" aria-label="Next"${current>=n+1?" disabled":""}>›</button>
-    <span class="ldots">${LEGS.map((x,i)=>`<button type="button" class="ld${i===current?" on":""}${state[x.id].t.in?" done":""}" data-go="${i}" aria-label="Leg ${x.id.slice(3)} ${x.depi} to ${x.arri}${state[x.id].t.in?", blocked in":""}"><i></i></button>`).join("")}
-      <button type="button" class="lic${current===n?" on":""}" data-go="${n}" aria-label="Day totals" title="Day totals"><svg viewBox="0 0 24 24"><path d="M17 5H7l6 7-6 7h10"/></svg></button>
-      <button type="button" class="lic${current===n+1?" on":""}" data-go="${n+1}" aria-label="Month logbook" title="Month logbook"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button></span>
-    <button class="now dimbtn" id="dimbtn" type="button" aria-pressed="${dim}">☾ Dim</button>
-    <button class="now bigbtn" id="bigbtn" type="button" aria-pressed="${document.documentElement.classList.contains("big")}" aria-label="Large text">A+</button></div>`;
-  $("#lprev").onclick=()=>goTo(current-1); $("#lnext").onclick=()=>goTo(current+1);
-  $("#legsel").onchange=e=>goTo(+e.target.value);
+    ${LEGS.map((x,i)=>`<button type="button" class="lc${i===current?" on":""}${state[x.id].t.in?" done":""}" data-go="${i}" aria-current="${i===current}" aria-label="Leg ${x.id.slice(3)} ${x.depi} to ${x.arri}${state[x.id].t.in?", blocked in":""}">${i+1}</button>`).join("")}
+    <button type="button" class="lc ic${current===n?" on":""}" data-go="${n}" aria-label="Day totals" title="Day totals"><svg viewBox="0 0 24 24"><path d="M17 5H7l6 7-6 7h10"/></svg></button>
+    <button type="button" class="lc ic${current===n+1?" on":""}" data-go="${n+1}" aria-label="Month logbook" title="Month logbook"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
+    <button class="lc ic dimbtn" id="dimbtn" type="button" aria-pressed="${dim}" aria-label="Dim the screen" title="Dim">☾</button>
+    <button class="lc ic bigbtn" id="bigbtn" type="button" aria-pressed="${document.documentElement.classList.contains("big")}" aria-label="Large text" title="Large text">A+</button></div>`;
   t.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>goTo(+b.dataset.go));
   $("#bigbtn").onclick=()=>{const on=document.documentElement.classList.toggle("big");lsSet("fn_big",on);$("#bigbtn").setAttribute("aria-pressed",String(on));requestAnimationFrame(()=>pads.forEach(p=>p.resize()))};
   $("#dimbtn").onclick=()=>{const on=document.documentElement.classList.toggle("dim");lsSet("fn_dim",on);$("#dimbtn").setAttribute("aria-pressed",String(on))};
@@ -619,11 +621,17 @@ function nextLegHTML(l){const i=LEGS.indexOf(l),nx=LEGS[i+1],miss=readyMissing(l
 function normTow(v){const x=parseFloat(String(v).replace(/,/g,""));if(!isFinite(x))return v;return x<200?String(Math.round(x*1000)):String(Math.round(x))}
 const EVS=[["dcl","DCL","Doors closed"],["out","OUT","Off blocks"],["off","OFF","Airborne"],["on","ON","Touchdown"],["in","IN","On blocks"]];
 function paintNext(l){const w=$("#nextwrap");if(!w||!l)return;const t=state[l.id].t,nx=EVS.find(e=>!t[e[0]]),done=EVS.filter(e=>t[e[0]]),last=done[done.length-1];
-  w.innerHTML=(nx?`<button class="nextev" id="nextev" type="button"><small>Next · ${nx[2]}</small><b>Tap at ${nx[1]}</b><span>${nowZ()}Z</span></button>`
-    :`<div class="nextev done"><small>Leg complete</small><b>✓ Block ${hm(diff(t.out,t.in))} · Flight ${hm(diff(t.off,t.on))}</b></div>`)
-    +(last?`<button class="now" id="nextundo" type="button">Undo ${last[1]} ${t[last[0]]}Z</button>`:"");
+  const hint=k=>k==="dcl"?`STD ${l.std}Z · dep fuel ${state[l.id].f.blk||"not entered"}`:k==="out"?`STD ${l.std}Z${t.dcl?" · doors "+t.dcl:""}`:k==="off"?`taxi plan 0:${String(l.taxi).padStart(2,"0")} · out ${t.out}`:k==="on"?`ETA ${t.eta||l.eta}Z${t.eta?"":" (OFP)"} · off ${t.off}`:`STA ${l.sta}Z · on ${t.on}`;
+  if(document.activeElement&&document.activeElement.id==="nx-in"){const b=$("#nx-now");if(b)b.textContent="Now "+nowZ();return}
+  w.innerHTML=nx?`<section class="nextcard" aria-label="Next entry"><div class="nx-t"><small>Next · ${esc(nx[2])}</small><b>${esc(nx[1])}</b><span>${esc(hint(nx[0]))}</span></div>
+      <label class="sr" for="nx-in">${esc(nx[1])} time, UTC</label><input class="t mono" id="nx-in" inputmode="numeric" maxlength="4" placeholder="----" autocomplete="off">
+      <button class="nx-go" id="nx-now" type="button">Now ${nowZ()}</button></section>`
+    :`<section class="nextcard done"><div class="nx-t"><small>Leg complete</small><b>✓ Block ${hm(diff(t.out,t.in))} · Flight ${hm(diff(t.off,t.on))}</b><span>Remaining fuel ${esc(state[l.id].f.rem||"not entered")}</span></div></section>`;
+  if(last)w.insertAdjacentHTML("beforeend",`<button class="now nx-undo" id="nextundo" type="button">Undo ${last[1]} ${t[last[0]]}Z</button>`);
   const setT=(k,v)=>{t[k]=v;const i=$("#t-"+k);if(i)i.value=v;updateCalcs(l);tabs();queue("leg",l.id);paintNext(l);if(k==="in"&&v)offerLog(l)};
-  if(nx)$("#nextev").onclick=()=>setT(nx[0],nowZ());
+  if(nx){$("#nx-now").onclick=()=>setT(nx[0],nowZ());
+    const ni=$("#nx-in");ni.addEventListener("input",()=>{ni.value=ni.value.replace(/\D/g,"").slice(0,4);
+      if(ni.value.length===4&&+ni.value.slice(0,2)<24&&+ni.value.slice(2)<60){const v=ni.value;ni.blur();setT(nx[0],v)}})}
   if(last)$("#nextundo").onclick=()=>setT(last[0],"")}
 let phase=lsGet("fn2_phase")||"setup"; if(!["setup","flight","brief","notes","log"].includes(phase))phase="setup";
 function applyPhase(){const legv=document.body.classList.contains("legview");document.body.dataset.ph=legv?phase:"none";
@@ -660,15 +668,13 @@ function legView(l){
   const rsvPct=TR.kg?(100*CO.kg/TR.kg).toFixed(1):"—";
   const wrows=`
         <div class="trow">
-          <span class="n c-or">5</span>
           <label for="w-tow" class="c-or">TOW</label>
-          <div class="tin"><input class="f" id="w-tow" data-g="w" data-k="tow" inputmode="numeric" placeholder="plan ${l.tow}" value="${esc(s.w.tow||"")}" autocomplete="off"><span class="unit">kg</span><button class="now useplan" type="button" data-up="w|tow|${l.tow}">Use plan</button></div>
+          <div class="tin"><input class="f" id="w-tow" data-g="w" data-k="tow" inputmode="numeric" placeholder="${l.tow}" value="${esc(s.w.tow||"")}" autocomplete="off"><span class="unit">kg</span><button class="now useplan" type="button" data-up="w|tow|${l.tow}">Use plan</button></div>
           <span class="hint">MTOW<br>${LIM.mtow}</span>
         </div>
         <div class="trow">
-          <span class="n c-or">6</span>
           <label for="w-pax" class="c-or">PAX</label>
-          <div class="tin"><input class="f" id="w-pax" data-g="w" data-k="pax" inputmode="numeric" placeholder="plan ${l.pax}" value="${esc(s.w.pax||"")}" autocomplete="off"><span class="unit">pax</span><button class="now useplan" type="button" data-up="w|pax|${l.pax}">Use OFP</button></div>
+          <div class="tin"><input class="f" id="w-pax" data-g="w" data-k="pax" inputmode="numeric" placeholder="${l.pax}" value="${esc(s.w.pax||"")}" autocomplete="off"><span class="unit">pax</span><button class="now useplan" type="button" data-up="w|pax|${l.pax}">Use OFP</button></div>
           <span class="hint"></span>
         </div>
         <div class="wchr">${[["wr","WCHR R · regular"],["wa","WCHR A · aisle"]].map(([k,t])=>`<div class="ctl"><span class="lab c-or">${t}</span><div class="step" data-wc="${k}"><button class="sb" data-d="-1" aria-label="${t} down one">▼</button><output id="o-${k}"></output><button class="sb" data-d="1" aria-label="${t} up one">▲</button></div></div>`).join("")}</div>`;
@@ -678,8 +684,8 @@ function legView(l){
 
   <!-- ================= SETUP: everything for the MCDU, in MCDU page order ================= -->
   <div class="ph" data-ph="setup">
-  <div class="mjump" id="mjump">${JUMP.map(([id,t])=>`<button type="button" data-jump="${id}">${t}</button>`).join("")}</div>
-  <div class="grid">
+  <div class="setup"><nav class="mrail" id="mjump" aria-label="MCDU pages">${JUMP.map(([id,t])=>`<button type="button" data-jump="${id}">${t}</button>`).join("")}</nav>
+  <div class="mpages">
     <section class="panel s12 mcdu" id="m-data">${mh("DATA","A/C STATUS · perf factor","on ground only")}
       <div class="lsks">
         ${lsk("CHG CODE ▸ IDLE/PERF","+0.0/"+esc(COMMON.pf.match(/FMS ([+\-\d.]+)/)?.[1]||"—"),"enter ARM first","gd")}
@@ -775,49 +781,49 @@ function legView(l){
         ${lsk("FLIGHT TIME",l.ft,"calc blk "+l.calc,"")}
       </div></section>
   </div>
-  </div>
+  </div></div>
 
   <!-- ================= FLY: tap-through timings, with the clearance always in view ================= -->
   <div class="ph" data-ph="flight"><div class="nextwrap" id="nextwrap"></div>
   ${prevLegHTML(l)}
-  <section class="panel flyclr"><h2 class="c-cy">Clearance <span class="r">SQ <b id="lv-sq" class="mono"></b></span></h2><div id="lv-sent" class="flysent"></div></section>
   <div class="grid">
-    <section class="panel s6" aria-labelledby="h-tim">
-      <h2 id="h-tim" class="c-or">Timings <span class="r">UTC, type four digits or tap Now</span></h2>
-      ${T.map(([k,lab,c,h],i)=>`
-        ${k==="dcl"?`<div class="grp c-or">Departure</div>
+    <section class="panel s6 card" aria-labelledby="h-tim">
+      <h2 id="h-tim">Times <span class="r">UTC · four digits or Now</span></h2>
+      ${T.map(([k,lab,c,h])=>`
         <div class="trow">
-          <span class="n c-gd">⛽</span>
-          <label for="f-blk" class="c-gd">DEP FUEL</label>
-          <div class="tin"><input class="f" id="f-blk" data-g="f" data-k="blk" inputmode="numeric" placeholder="OFP ${l.block}" value="${esc(s.f.blk||"")}" autocomplete="off"><span class="unit">kg</span><button class="now useplan" type="button" data-up="f|blk|${l.block}">Use OFP</button></div>
-          <span class="hint">OFP block<br>${l.block}</span>
-        </div>`:""}${k==="on"?'<div class="grp c-te">Arrival · On / In / Remaining fuel</div>':""}
-        <div class="trow">
-          <span class="n c-${c}">${num[k]}</span>
           <label for="t-${k}" class="c-${c}">${lab}</label>
           <div class="tin"><input class="t mono" id="t-${k}" data-g="t" data-k="${k}" inputmode="numeric" maxlength="4" placeholder="----" value="${esc(s.t[k]||"")}" autocomplete="off">
-            <button class="now" data-now="${k}">Now</button>
-            <span class="delta" id="d-${k}"></span></div>
+            <button class="now" data-now="${k}">Now</button><span class="delta" id="d-${k}"></span></div>
           <span class="hint">${h}</span>
         </div>`).join("")}
-        <div class="trow">
-          <span class="n c-te">3</span>
-          <label for="f-rem" class="c-te">REMAINING FUEL</label>
-          <div class="tin"><input class="f" id="f-rem" data-g="f" data-k="rem" inputmode="numeric" placeholder="EFR ${l.efr}" value="${esc(s.f.rem||"")}" autocomplete="off"><span class="unit">kg</span></div>
-          <span class="hint">EFR ${l.efr}</span>
-        </div>
       <div class="calc" id="calc"></div>
     </section>
 
-    <section class="panel s6" aria-labelledby="h-load">
-      <h2 id="h-load" class="c-or">Load <span class="r">from the loadsheet · TOW in kg or tonnes</span></h2>
-      ${wrows}
-      <h2 id="h-fuela" class="c-gd" style="margin-top:14px">Fuel actuals (kg) <span class="r">OFP block ${l.block} · EFR ${l.efr}</span></h2>
-      <div class="fin">
-        <div><label for="f-upl">Uplift</label><input class="f" id="f-upl" data-g="f" data-k="upl" inputmode="numeric" placeholder="kg" value="${esc(s.f.upl||"")}"></div>
+    <section class="panel s6 card" aria-labelledby="h-fuela">
+      <h2 id="h-fuela">Fuel <span class="r">kg</span></h2>
+      <div class="trow">
+        <label for="f-blk" class="c-gd">DEP</label>
+        <div class="tin"><input class="f mono" id="f-blk" data-g="f" data-k="blk" inputmode="numeric" placeholder="${l.block}" value="${esc(s.f.blk||"")}" autocomplete="off"><button class="now useplan" type="button" data-up="f|blk|${l.block}">Use OFP</button></div>
+        <span class="hint">OFP block<br>${l.block}</span>
+      </div>
+      <div class="trow">
+        <label for="f-upl" class="c-gd">UPLIFT</label>
+        <div class="tin"><input class="f mono" id="f-upl" data-g="f" data-k="upl" inputmode="numeric" placeholder="kg" value="${esc(s.f.upl||"")}" autocomplete="off"></div>
+        <span class="hint">from the<br>fuel slip</span>
+      </div>
+      <div class="trow">
+        <label for="f-rem" class="c-te">REM</label>
+        <div class="tin"><input class="f mono" id="f-rem" data-g="f" data-k="rem" inputmode="numeric" placeholder="${l.efr}" value="${esc(s.f.rem||"")}" autocomplete="off"></div>
+        <span class="hint">EFR<br>${l.efr}</span>
       </div>
       <div class="calc" id="fcalc"></div>
     </section>
+
+    <section class="panel s6 card" aria-labelledby="h-load">
+      <h2 id="h-load">Load <span class="r">from the loadsheet</span></h2>
+      ${wrows}
+    </section>
+    <section class="panel s6 card flyclr"><h2>Clearance <span class="r">SQ <b id="lv-sq" class="mono"></b></span></h2><div id="lv-sent" class="flysent"></div></section>
   </div></div>
 
   <!-- ================= BRIEF: reference only, nothing to key in ================= -->
@@ -839,12 +845,16 @@ function legView(l){
       <div class="tbox"><div class="l c-mu">DOW · PAX</div><div class="v">${l.dow} · ${l.pax}</div><div class="s">Block ${l.block} · trip ${l.trip}</div></div>
     </div>
   </section>
+  <div class="bcols">
+  <div class="bcol" aria-label="Threats and procedures">
   ${temHTML(l)}
   ${depclrHTML(l)}
   ${deiceHTML(l)}
   ${lowvisHTML(l)}
   ${melHTML()}
-  <div class="grid">
+  ${crewBrief(l)}
+  </div>
+  <div class="bcol" aria-label="Plan">
     <section class="panel s6" aria-labelledby="h-fuel">
       <h2 id="h-fuel" class="c-gd">Fuel (kg) <span class="r">OFP plan</span></h2>
       <table class="ftab${lsGet("fn_ffull")?" full":""}" id="ftab">${l.fuel.map(r=>`<tr class="${r[3]||""}${["BLOCK","TRIP","EFR DSTN","MIN DIV"].includes(r[0])?"":" mn"}"><td>${r[0]}</td><td class="v">${r[1]}</td><td class="tm">${r[2]}</td></tr>`).join("")}</table>
@@ -859,13 +869,13 @@ function legView(l){
     </section>
     ${wxLinks(l)}
     ${nightCalc(l)}
-    ${crewBrief(l)}
     <section class="panel s12">
       <details><summary>OFP / dispatch notes</summary>
         <ul class="notes"><li>${esc(COMMON.mel)}</li>${l.notes.map(x=>`<li>${esc(x)}</li>`).join("")}<li>${esc(COMMON.setwa)}</li></ul>
         <p class="small" style="margin:8px 0 0">${esc(l.ofp)} · FO ${esc(FO.name)} ${esc(FO.id)}</p>
       </details>
     </section>
+  </div>
   </div>
   </div>
 
@@ -1389,7 +1399,7 @@ function standbyView(){const c=CLOSED;
 async function loadDayState(){if(!db||!uid)return;
   try{const a=await db.collection("data/users/"+uid).doc("closed_"+DAY).get();if(a.exists){const v=JSON.parse(JSON.stringify(a.data()));CLOSED=v.open?null:v;lsSet("fn_closed_"+DAY,CLOSED)}}catch(e){}
   try{const b=await db.collection("data/users/"+uid).doc("days").get();if(b.exists){const v=JSON.parse(JSON.stringify(b.data()));const m=new Map();[...(v.list||[]),...DAYS].forEach(d=>{if(!m.has(d.day))m.set(d.day,d)});DAYS=[...m.values()];lsSet("fn_days",DAYS)}}catch(e){}}
-$("#savecopy").onclick=()=>saveCopy(CLOSED||current>=LEGS.length?"day":LEGS[current].id);
+($("#savecopy")||{}).onclick=()=>saveCopy(CLOSED||current>=LEGS.length?"day":LEGS[current].id);
 
 function render(){
   pads.length=0;
@@ -1471,9 +1481,15 @@ function render(){
   {const a=$("#ackbtn");if(a)a.onclick=()=>{const s=state[l.id];s.ui=s.ui||{};s.ui.ack=true;queue("leg",l.id);const d=$("#astrip");d.classList.add("ack");d.open=false;a.remove()}}
   applyPhase();
   {const md=$("#meld");if(md)md.addEventListener("toggle",()=>{lsSet("fn_melopen",md.open);md.querySelector(".tw").textContent=md.open?"Hide":"Show"})}
-  m.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{const t=document.getElementById(b.dataset.jump);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})});
-  {const jb=[...m.querySelectorAll("[data-jump]")],secs=jb.map(b=>document.getElementById(b.dataset.jump));
-   if("IntersectionObserver" in window){const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){jb.forEach(b=>b.classList.toggle("on",b.dataset.jump===e.target.id))}})},{rootMargin:"-30% 0px -60% 0px"});secs.forEach(x=>x&&io.observe(x))}}
+  {const rail=m.querySelector("#mjump");if(rail){const ids=[...rail.querySelectorAll("[data-jump]")].map(b=>b.dataset.jump),nm=x=>rail.querySelector(`[data-jump="${x}"]`).textContent;
+    const show=id=>{if(!ids.includes(id))id=ids[0];lsSet("fn_mpage",id);ids.forEach(x=>{const e=document.getElementById(x);if(e)e.classList.toggle("on",x===id)});
+      rail.querySelectorAll("[data-jump]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.jump===id)));requestAnimationFrame(()=>pads.forEach(p=>p.resize()))};
+    ids.forEach((id,i)=>{const e=document.getElementById(id);if(!e)return;const p=ids[i-1],n=ids[i+1];
+      e.insertAdjacentHTML("beforeend",`<div class="mpnav">${p?`<button type="button" class="now" data-mp="${p}">‹ ${nm(p)}</button>`:"<span></span>"}${n?`<button type="button" class="now go" data-mp="${n}">${nm(n)} ›</button>`:""}</div>`)});
+    const go=id=>{show(id);window.scrollTo({top:0})};
+    rail.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>go(b.dataset.jump));
+    m.querySelectorAll("[data-mp]").forEach(b=>b.onclick=()=>go(b.dataset.mp));
+    show(lsGet("fn_mpage")||ids[0])}}
   paintLive(l);
   updateCalcs(l);
 }
@@ -1498,6 +1514,7 @@ document.querySelectorAll("#phasebar [data-phase]").forEach(b=>b.onclick=()=>{ph
 if(lsGet("fn_dim"))document.documentElement.classList.add("dim");
 if(lsGet("fn_big"))document.documentElement.classList.add("big");
 setInterval(()=>{if(document.body.classList.contains("legview")){paintKey();if(phase==="flight")paintNext(LEGS[current])}},15000);
+{const ck=()=>{const c=$("#clock");if(c)c.textContent=nowZ()+"Z"};ck();setInterval(ck,10000)}
 // Swipe left/right on the page to change leg (not on pads, fields, the route or anything that scrolls sideways)
 {let sx=null,sy=0;const main=$("#main");
  main.addEventListener("touchstart",e=>{const g=e.target.closest(".pad,input,textarea,select,.route,.procs,.keybar,.wrapx,.step,.sheet");if(g||e.touches.length>1){sx=null;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
