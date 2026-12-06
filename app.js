@@ -195,7 +195,7 @@ class Pad{
       if(this.cur.p.length===1){this.cur.p.push([this.cur.p[0][0]+1,this.cur.p[0][1],this.cur.p[0][2]]);this.redraw()}
       const st={c:this.cur.c,p:encode(simplify(this.cur.p,1))};
       this.strokes.push(st);hist.push({leg:this.leg,k:this.k,add:st});
-      queue("ink",this.leg);
+      queue("ink",this.leg);notesGrow(this,st);
     }
     if(this.cur.erase&&this.cur.removed.length){hist.push({leg:this.leg,k:this.k,removed:this.cur.removed});queue("ink",this.leg)}
     this.cur=null;this.mark();
@@ -246,6 +246,16 @@ function clrLayout(l){const H=1000/CLR_R,fs=36,lh=92,gap=34,cw=fs*0.7,x0=30,toks
   const fy=H-40;[["RWY ______",x0],["INIT ALT ________",230],["SQK ________",520],["DEP FREQ ________",740]].forEach(([t,fx])=>it.push({t,x:fx,y:fy,fs:24,c:"mu"}));
   return it}
 function clrBG(l){return `<div class="padbg" aria-hidden="true">${clrLayout(l).map(i=>`<span class="pb ${i.c}" style="left:${i.x/10}cqw;top:${(i.y-i.fs*0.82)/10}cqw;font-size:${i.fs/10}cqw">${esc(i.t)}</span>`).join("")}</div>`}
+// My notes: tall pages that keep coming. Writing near the bottom of the last page adds the next one.
+// Separate pages, not one huge canvas: iPad Safari stops drawing on canvases past its size limit.
+const NOTES_R=0.7, NOTES_MAX=8;
+const notesPages=id=>1+Math.min(NOTES_MAX-1,+((state[id].ui||{}).np)||0);
+function addNotesPage(leg,auto){const n=notesPages(leg);if(n>=NOTES_MAX){if(!auto)toast("That's the last page ("+NOTES_MAX+")");return}
+  const s=state[leg];s.ui=s.ui||{};s.ui.np=n;queue("leg",leg);const k="notes"+(n+1),btn=document.getElementById("notesmore");if(!btn)return;
+  btn.insertAdjacentHTML("beforebegin",`<div class="pgsep">Page ${n+1}</div>`+padHTML(k,"",NOTES_R,true));
+  new Pad(btn.previousElementSibling,leg,k,NOTES_R);toast(`Page ${n+1} added below`)}
+function notesGrow(pad,st){if(!/^notes\d*$/.test(pad.k))return;const n=notesPages(pad.leg);if(pad.k!==(n>1?"notes"+n:"notes"))return;
+  if(Math.max(...ptsOf(st).map(p=>p[1]))>(1000/pad.ratio)*0.8)addNotesPage(pad.leg,true)}
 function padHTML(k,ph,ratio,lined,bg){return `<div class="pad${lined?" lines":""}${bg?" hasbg":""}" data-pad="${k}" data-ratio="${ratio}">${bg||""}<canvas></canvas><span class="ph">${esc(ph)}</span><span class="ering" aria-hidden="true"></span></div>`}
 
 /* ---------- clearance helpers ---------- */
@@ -896,7 +906,9 @@ function legView(l){
       <h2 id="h-notes" class="c-mu">My notes</h2>
       <textarea data-g="atc" data-k="note" rows="2" style="font:500 16px Barlow,sans-serif;resize:vertical" placeholder="Typed notes">${esc(s.atc.note||"")}</textarea>
       <div style="height:8px"></div>
-      ${padHTML("notes","Write anything",2.2,true)}
+      ${padHTML("notes","Write anything",NOTES_R,true)}
+      ${Array.from({length:notesPages(l.id)-1},(_,i)=>`<div class="pgsep">Page ${i+2}</div>${padHTML("notes"+(i+2),"",NOTES_R,true)}`).join("")}
+      <button class="now" type="button" id="notesmore">+ Add a page</button>
     </section>
   </div></div>
   <div class="ph" data-ph="log"><div class="grid">
@@ -1250,6 +1262,20 @@ function pdfKit(doc){
       for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];doc.setLineWidth(Math.max(.5,(1.1+(b[2]/100)*1.9)*s*1000/600));doc.line(x+a[0]*s,y+a[1]*s,x+b[0]*s,y+b[1]*s)}});
     if(!(strokes||[]).length)K.t(x+w/2,y+h/2,"(nothing written)",{s:7,c:PX.mu,a:"center"});
     return y+h};
+  // A tall pad, cut to what was written and split across as many PDF pages as it needs.
+  K.padLong=(x,y,w,units,strokes,brk)=>{const s=w/1000,ss=strokes||[];
+    const used=ss.length?Math.min(units,Math.max(300,Math.max(...ss.map(st=>Math.max(...decode(st.p).map(p=>p[1]))))+40)):300;
+    let top=0;
+    while(top<used-1){let avail=K.H-30-y;if(avail<70){brk();y=K.M+10;avail=K.H-30-y}
+      const su=Math.min(used-top,avail/s),h=su*s;K.box(x,y,w,h,PX.p1,3);
+      doc.saveGraphicsState();doc.rect(x,y,w,h,null);doc.clip();doc.discardPath();doc.setLineCap("round");doc.setLineJoin("round");
+      ss.forEach(st=>{const p=decode(st.p),c=INKC[st.c]||PX.tx;doc.setDrawColor(c[0],c[1],c[2]);
+        for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];if(Math.max(a[1],b[1])<top-20||Math.min(a[1],b[1])>top+su+20)continue;
+          doc.setLineWidth(Math.max(.5,(1.1+(b[2]/100)*1.9)*s*1000/600));doc.line(x+a[0]*s,y+(a[1]-top)*s,x+b[0]*s,y+(b[1]-top)*s)}});
+      doc.restoreGraphicsState();
+      if(!ss.length)K.t(x+w/2,y+h/2,"(nothing written)",{s:7,c:PX.mu,a:"center"});
+      top+=su;y+=h}
+    return y};
   return K;
 }
 const dv=d=>d==null?"":(d===0?"on time":(d>0?"+":"-")+Math.abs(d)+" min");
@@ -1326,7 +1352,10 @@ function legPDF(doc,l,first){
     if(no||nd){if(y+W/2.2+40>K.H-30){K.foot(stamp);K.page(false);y=K.M+10}}}
   y=K.sec(K.M,y,W,"My notes",PX.mu);
   if(A.note){const ls=K.wrap(A.note,W-10,8);K.box(K.M,y,W,ls.length*10+6,PX.p1,3);ls.forEach((x,i)=>K.t(K.M+5,y+11+i*10,x,{s:8}));y+=ls.length*10+10}
-  y=K.pad(K.M,y,W,2.2,(ink[l.id]||{}).notes)+8;
+  {const IK=ink[l.id]||{},brk=()=>{K.foot(stamp);K.page(false)};
+   for(let i=1;i<=notesPages(l.id);i++){const st=IK[i>1?"notes"+i:"notes"]||[];if(i>1&&!st.length)continue;
+     if(i>1){if(K.H-30-y<90){brk();y=K.M+10}K.t(K.M+2,y+9,"Page "+i,{s:7,b:1,c:PX.mu});y+=13}
+     y=K.padLong(K.M,y,W,1000/NOTES_R,st,brk)+8}}
   y=K.sec(K.M,y,W,"OFP / dispatch notes",PX.gd);
   const items=[l.alert,...(COMMON.aog?[COMMON.aog]:[]),...COMMON.melItems.map(x=>`MEL ${x.ref} CAT ${x.cat} (row ${x.no}, due ${x.due}, ${x.left===1?"due tomorrow":x.left+" days left"})${x.flag?" · "+x.flag:""}: ${x.defect}. ${x.status}.`),"On the OFP but not in the report: "+COMMON.ofpOnly.join(" · "),COMMON.mel,...l.notes,COMMON.setwa,"Ground support: "+l.gse.map(g=>`${g[0]} (${g[1]}): ${g[2].map(c=>c[0]).join(", ")}`).join(" · ")];
   items.forEach(it=>{const ls=K.wrap(it,W-14,6.8);if(y+ls.length*8.5>K.H-26)return;ls.forEach((x,i)=>K.t(K.M+(i?10:4),y+8+i*8.5,(i?"":"• ")+x,{s:6.8}));y+=ls.length*8.5+3});
@@ -1474,6 +1503,7 @@ function render(){
   {const w=$("#w-tow");if(w)w.addEventListener("change",()=>{const v=normTow(w.value);if(v!==w.value&&w.value!==""){w.value=v;state[l.id].w.tow=v;queue("leg",l.id)}})}
   $("#clearleg").onclick=async()=>{if(await ask(`Clear everything you entered and wrote on ${l.id}?`,"Clear leg")){state[l.id]={t:{},f:{},w:{},atc:{},wx:{}};ink[l.id]={};queue("leg",l.id);queue("ink",l.id);render()}};
   wxAddBind(l);
+  {const b=$("#notesmore");if(b)b.onclick=()=>addNotesPage(l.id,false)}
   m.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{const [g,k,v]=b.dataset.up.split("|");state[l.id][g]=state[l.id][g]||{};state[l.id][g][k]=v;
     const i=m.querySelector(`[data-g="${g}"][data-k="${k}"]`);if(i)i.value=v;updateCalcs(l);queue("leg",l.id)});
   {const f=$("#ffull"),tb=$("#ftab");const lab=()=>f.textContent=tb.classList.contains("full")?"Show key lines only":"Show all fuel lines";lab();

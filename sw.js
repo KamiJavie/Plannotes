@@ -1,7 +1,7 @@
 // Offline cache for Flight Plannotes. Everything is served from the cache, so the app opens with no signal
 // and a captive portal can never replace it. A new build arrives only as a whole: when sw.js changes, the
 // new version is downloaded in full in the background and used from the next launch.
-const V="pn-46";
+const V="pn-47";
 const FILES=["./","index.html","app.js","app.css","b.css","jetbrains-mono-latin-500-normal.woff2","jetbrains-mono-latin-700-normal.woff2","boot.js","manifest.webmanifest","jspdf.umd.min.js","fonts.css",
  "barlow-latin-400-normal.woff2","barlow-latin-500-normal.woff2","barlow-latin-600-normal.woff2","barlow-latin-700-normal.woff2",
  "barlow-condensed-latin-500-normal.woff2","barlow-condensed-latin-600-normal.woff2","barlow-condensed-latin-700-normal.woff2",
